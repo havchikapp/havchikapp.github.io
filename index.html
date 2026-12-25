@@ -27,6 +27,13 @@ input{width:100%;padding:13px 16px}
 #sheet{position:fixed;left:8px;right:8px;bottom:8px;max-width:440px;margin:auto;padding:14px;border-radius:26px;background:var(--b);border:1px solid var(--edge);box-shadow:0 -8px 40px rgba(0,0,0,.4);z-index:2}#sheet[hidden]{display:none}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.pad button{font-size:24px;padding:12px}.pad .on,.on{background:var(--ink);color:var(--b)}
 #val{font-size:34px;font-weight:700;text-align:center;margin:6px}
+.chead{position:sticky;top:env(safe-area-inset-top,0px);z-index:1;padding:6px 0;background:var(--b)}
+#feed{display:flex;flex-direction:column;gap:4px;padding-bottom:10px}
+.bub{align-self:flex-start;max-width:82%;padding:7px 10px 4px;border-radius:14px 14px 14px 3px;background:#fff;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.2);overflow-wrap:anywhere}
+.bub.mine{align-self:flex-end;background:#d9fdd3;border-radius:14px 14px 3px 14px}
+.bub b{display:block;font-size:13px;color:#0a7c66}.bub small{display:block;text-align:right;font-size:11px;color:#667}
+.cbar{position:fixed;left:0;right:0;bottom:0;max-width:440px;margin:auto;display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--b)}
+.cbar input{flex:1;min-width:0;background:#fff;color:#111}
 </style></head><body><main id="app"></main><div id="sheet" hidden></div>
 <button id="shop">🚶 Я йду в магазин</button>
 <script>
@@ -40,7 +47,7 @@ const box=(c,...k)=>{const e=el('div',c);e.append(...k);return e};
 let S=null,last='',draft='';
 try{S=JSON.parse(localStorage.getItem('hv'))}catch(e){}
 async function api(op,data){const r=await fetch(S.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op,token:S.token,...data})});const j=await r.json();if(j.error)throw new Error(j.error);return j}
-function apply(j){const t=JSON.stringify(j);if(t===last)return;const a=document.activeElement;if(!sh.hidden||edit||(a&&a.tagName==='INPUT'&&a.value))return;last=t;list=j.list;msgs=j.msgs;if(j.menu&&!path.length)D=j.menu;draw()}
+function apply(j){const t=JSON.stringify(j);if(t===last)return;const a=document.activeElement;if(!sh.hidden||edit||(!chat&&a&&a.tagName==='INPUT'&&a.value))return;last=t;list=j.list;msgs=j.msgs;if(j.menu&&!path.length)D=j.menu;draw()}
 async function send(op,data){try{const j=await api(op,data);last='';apply(j);if(op==='get'&&!j.menu)send('menu',{menu:D})}catch(e){const m=$('msg');if(m)m.textContent='Немає зв’язку. Спробуйте ще.'}}
 const save=()=>send('menu',{menu:D});
 function login(err){$('shop').hidden=true;const f=[['Посилання на скрипт сім’ї','url'],['Логін','text'],['Пароль','password']].map(([p,t])=>{const i=el('input');i.type=t;i.placeholder=p;i.setAttribute('aria-label',p);return i});
@@ -62,9 +69,16 @@ if(edit){const inp=el('input');inp.placeholder='Нова назва';inp.setAttr
 return c}
 function brand(){const d=el('div','brand');d.innerHTML='<svg width="56" height="56" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#ffd21f"/><g fill="none" stroke="#3a2a00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M26 40h48l-5 40H31zM38 40c0-24 24-24 24 0"/><path d="M39 58l11-9 11 9v13H39z"/></g></svg>';d.append(el('h1','','Хавчик в хату'));return d}
 let chat=false,me='',msgs=[];
-function drawChat(){const feed=box('col',...msgs.map(m=>{const d=box('g',el('b','',m.f===me?'Я ('+m.f+')':m.f),el('div','',m.t),el('small','',m.h));d.style.cssText='padding:10px 14px;max-width:82%;align-self:'+(m.f===me?'flex-end':'flex-start');return d}));
-const i=el('input');i.placeholder='Повідомлення';i.setAttribute('aria-label','Повідомлення');i.value=draft;i.oninput=()=>draft=i.value;const post=()=>{const t=i.value.trim();if(!t)return;i.value=draft='';i.blur();send('msg',{t})};i.onkeydown=e=>{if(e.key==='Enter')post()};
-app.replaceChildren(box('top',btn('‹ Назад','',()=>{chat=false;go([])}),el('h2','','Сімейний чат')),feed,el('div'),box('line',i,btn('➤','ok',post)))}
+function drawChat(){let feed=$('feed');
+if(!feed){const i=el('input');i.placeholder='Повідомлення';i.setAttribute('aria-label','Повідомлення');i.value=draft;i.oninput=()=>draft=i.value;
+const post=()=>{const t=i.value.trim();if(!t)return;i.value=draft='';i.focus();send('msg',{t})};i.onkeydown=e=>{if(e.key==='Enter')post()};
+let sure=false;const del=btn('🗑','',()=>{if(!sure){sure=true;del.textContent='Очистити всім?';setTimeout(()=>{sure=false;del.textContent='🗑'},3000);return}sure=false;del.textContent='🗑';send('clear')});del.setAttribute('aria-label','Очистити чат');
+const go_=btn('➤','ok',post);go_.setAttribute('aria-label','Надіслати');go_.onpointerdown=e=>e.preventDefault();
+feed=el('div');feed.id='feed';
+app.replaceChildren(box('top chead',btn('‹ Назад','',()=>{chat=false;go([])}),el('h2','','Сімейний чат'),del),feed,box('cbar',i,go_));feed.dataset.n=''}
+const key=JSON.stringify(msgs);if(feed.dataset.n===key)return;feed.dataset.n=key;
+feed.replaceChildren(...(msgs.length?msgs.map(m=>{const mine=m.f===me,d=el('div','bub'+(mine?' mine':''));if(!mine)d.append(el('b','',m.f));d.append(el('span','',m.t),el('small','',m.h));return d}):[el('p','','Повідомлень ще немає')]));
+scrollTo(0,document.body.scrollHeight)}
 let prof=false,note='';
 function banner(){const m=[...msgs].reverse().find(x=>x.t.startsWith('🚶'));if(!m)return;const n=new Date(),[h,mi]=m.h.split(':'),age=(n.getHours()*60+n.getMinutes()-(h*60+ +mi)+1440)%1440;
 if(age<60){const d=box('g item',el('b','','🚶 '+(m.f===me?'Ви йдете':m.f+' йде')+' в магазин ('+m.h+'). Допишіть, чого немає!'));app.children[0].after(d)}}
@@ -74,7 +88,7 @@ box('g item',el('b','','Імʼя: '+S.name)),box('g item',el('b','','Логін:
 el('h2','','Сповіщення'),el('p','',on?'✅ Увімкнені':'Вимкнені'),
 box('col',btn('🔔 Увімкнути сповіщення','ok',async()=>{if(!window.OS){note='Сповіщення ще не готові. Спробуйте за кілька секунд.'}else{await OS.Notifications.requestPermission();note=OS.Notifications.permission?'':'Дозвольте їх у налаштуваннях телефону.'}draw()}),
 el('p','',note),btn('Вийти з акаунта','',()=>{localStorage.removeItem('hv');location.reload()})))}
-function draw(){if(prof)return drawProfile();if(chat)return drawChat();const node=path[path.length-1];
+function draw(){$('shop').hidden=prof||chat;if(prof)return drawProfile();if(chat)return drawChat();const node=path[path.length-1];
 const pen=btn(edit?'✓ Готово':'✏️','',()=>{edit=!edit;draw()});pen.setAttribute('aria-label','Редагувати');
 if(node){app.replaceChildren(box('top',btn('‹ Назад','',()=>go(path.slice(0,-1))),el('h2','',node.n),pen),rows(node.k,path));return}
 const s=el('input');s.type='search';s.placeholder='Пошук продукту';s.value=q;s.setAttribute('aria-label','Пошук');const found=el('div','col');

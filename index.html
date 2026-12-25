@@ -44,7 +44,7 @@ function apply(j){const t=JSON.stringify(j);if(t===last)return;const a=document.
 async function send(op,data){try{const j=await api(op,data);last='';apply(j);if(op==='get'&&!j.menu)send('menu',{menu:D})}catch(e){const m=$('msg');if(m)m.textContent='Немає зв’язку. Спробуйте ще.'}}
 const save=()=>send('menu',{menu:D});
 function login(err){$('shop').hidden=true;const f=[['Посилання на скрипт сім’ї','url'],['Логін','text'],['Пароль','password']].map(([p,t])=>{const i=el('input');i.type=t;i.placeholder=p;i.setAttribute('aria-label',p);return i});
-app.replaceChildren(brand(),box('col',...f,btn('Увійти','ok',async()=>{const[url,l,p]=f.map(i=>i.value.trim());if(!/^https:\/\/script\.google\.com\//.test(url))return login('Перевірте посилання');S={url};try{const j=await api('login',{login:l,password:p});S={url,token:j.token,name:j.name,app:j.app};localStorage.setItem('hv',JSON.stringify(S));start()}catch(e){login(e.message)}}),el('p','',err||'')))}
+app.replaceChildren(brand(),box('col',...f,btn('Увійти','ok',async()=>{const[url,l,p]=f.map(i=>i.value.trim());if(!/^https:\/\/script\.google\.com\//.test(url))return login('Перевірте посилання');S={url};try{const j=await api('login',{login:l,password:p});S={url,token:j.token,name:j.name,app:j.app,login:l};localStorage.setItem('hv',JSON.stringify(S));start()}catch(e){login(e.message)}}),el('p','',err||'')))}
 function start(){$('shop').hidden=false;me=S.name;draw();send('get');setInterval(()=>{if(!document.hidden)api('get').then(apply).catch(()=>{})},8000);
 if(S.app){window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async O=>{const base=location.pathname.replace(/[^/]*$/,'');await O.init({appId:S.app,serviceWorkerPath:base.slice(1)+'OneSignalSDKWorker.js',serviceWorkerParam:{scope:base}});O.User.addTag('u',S.name);window.OS=O})}}
 function go(p){path=p;q='';sh.hidden=true;draw();scrollTo(0,0)}
@@ -63,15 +63,24 @@ return c}
 function brand(){const d=el('div','brand');d.innerHTML='<svg width="56" height="56" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#ffd21f"/><g fill="none" stroke="#3a2a00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M26 40h48l-5 40H31zM38 40c0-24 24-24 24 0"/><path d="M39 58l11-9 11 9v13H39z"/></g></svg>';d.append(el('h1','','Хавчик в хату'));return d}
 let chat=false,me='',msgs=[];
 function drawChat(){const feed=box('col',...msgs.map(m=>{const d=box('g',el('b','',m.f===me?'Я ('+m.f+')':m.f),el('div','',m.t),el('small','',m.h));d.style.cssText='padding:10px 14px;max-width:82%;align-self:'+(m.f===me?'flex-end':'flex-start');return d}));
-const i=el('input');i.placeholder='Повідомлення';i.setAttribute('aria-label','Повідомлення');i.value=draft;i.oninput=()=>draft=i.value;const send=()=>{const t=i.value.trim();if(!t)return;i.value=draft='';i.blur();send('msg',{t})};i.onkeydown=e=>{if(e.key==='Enter')send()};
-app.replaceChildren(box('top',btn('‹ Назад','',()=>{chat=false;go([])}),el('h2','','Сімейний чат')),feed,el('div'),box('line',i,btn('➤','ok',send)))}
-function draw(){if(chat)return drawChat();const node=path[path.length-1];
+const i=el('input');i.placeholder='Повідомлення';i.setAttribute('aria-label','Повідомлення');i.value=draft;i.oninput=()=>draft=i.value;const post=()=>{const t=i.value.trim();if(!t)return;i.value=draft='';i.blur();send('msg',{t})};i.onkeydown=e=>{if(e.key==='Enter')post()};
+app.replaceChildren(box('top',btn('‹ Назад','',()=>{chat=false;go([])}),el('h2','','Сімейний чат')),feed,el('div'),box('line',i,btn('➤','ok',post)))}
+let prof=false,note='';
+function banner(){const m=[...msgs].reverse().find(x=>x.t.startsWith('🚶'));if(!m)return;const n=new Date(),[h,mi]=m.h.split(':'),age=(n.getHours()*60+n.getMinutes()-(h*60+ +mi)+1440)%1440;
+if(age<60){const d=box('g item',el('b','','🚶 '+(m.f===me?'Ви йдете':m.f+' йде')+' в магазин ('+m.h+'). Допишіть, чого немає!'));app.children[0].after(d)}}
+function drawProfile(){const on=window.OS&&OS.Notifications.permission;
+app.replaceChildren(box('top',btn('‹ Назад','',()=>{prof=false;go([])}),el('h2','','Профіль')),
+box('g item',el('b','','Імʼя: '+S.name)),box('g item',el('b','','Логін: '+(S.login||'увійдіть ще раз, щоб побачити'))),
+el('h2','','Сповіщення'),el('p','',on?'✅ Увімкнені':'Вимкнені'),
+box('col',btn('🔔 Увімкнути сповіщення','ok',async()=>{if(!window.OS){note='Сповіщення ще не готові. Спробуйте за кілька секунд.'}else{await OS.Notifications.requestPermission();note=OS.Notifications.permission?'':'Дозвольте їх у налаштуваннях телефону.'}draw()}),
+el('p','',note),btn('Вийти з акаунта','',()=>{localStorage.removeItem('hv');location.reload()})))}
+function draw(){if(prof)return drawProfile();if(chat)return drawChat();const node=path[path.length-1];
 const pen=btn(edit?'✓ Готово':'✏️','',()=>{edit=!edit;draw()});pen.setAttribute('aria-label','Редагувати');
 if(node){app.replaceChildren(box('top',btn('‹ Назад','',()=>go(path.slice(0,-1))),el('h2','',node.n),pen),rows(node.k,path));return}
 const s=el('input');s.type='search';s.placeholder='Пошук продукту';s.value=q;s.setAttribute('aria-label','Пошук');const found=el('div','col');
 s.oninput=()=>{q=s.value;const t=q.trim().toLowerCase();found.replaceChildren(...(t?D.flatMap(c=>c.k.filter(x=>x.n.toLowerCase().includes(t)).map(x=>btn(x.n,'',()=>open([c,x])))):[]))};
 const buy=box('col',...(list.length?list.map((it,i)=>{const d=box('g item'+(it.d?' done':''),el('b','',it.t),btn(it.d?'✓':'Купив',it.d?'':'ok',()=>{send('toggle',{id:it.id})}),btn('✕','',()=>{send('del',{id:it.id})}));return d}):[el('p','','Все є вдома 🎉')]));
-app.replaceChildren(brand(),s,found,btn('💬 Сімейний чат','',()=>{chat=true;sh.hidden=true;draw()}),el('div'),el('h2','','🛒 Купити'),buy,box('top',el('h2','','Меню продуктів'),pen),rows(D,[]));app.children[4].id='msg';app.append(btn('🔔 Увімкнути сповіщення','',()=>{window.OS?OS.Notifications.requestPermission():$('msg').textContent='Сповіщення ще не готові'}),btn('Вийти','',()=>{localStorage.removeItem('hv');location.reload()}))}
-$('shop').onclick=async()=>{chat=false;go([]);await send('shop');const m=$('msg');if(m)m.textContent='📣 Сім’ю сповіщено'};
+const head=brand(),pb=btn('👤','',()=>{prof=true;sh.hidden=true;draw()});pb.setAttribute('aria-label','Профіль');pb.style.marginLeft='auto';head.append(pb);app.replaceChildren(head,s,found,btn('💬 Сімейний чат','',()=>{chat=true;sh.hidden=true;draw()}),el('div'),el('h2','','🛒 Купити'),buy,box('top',el('h2','','Меню продуктів'),pen),rows(D,[]));app.children[4].id='msg';banner()}
+$('shop').onclick=async()=>{chat=false;prof=false;go([]);await send('msg',{t:'🚶 Я йду в магазин. Чого немає вдома?'})};
 S&&S.token?start():login();
 </script></body></html>
